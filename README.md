@@ -240,7 +240,9 @@ python semantic_search/evaluation/evaluate_retrieval.py
 
 **Verified locally on November 13, 2026:** The script reproduced the 10-query, 174-judgment evaluation with Precision@5 of 0.5400 (TF-IDF) and 0.6200 (Titan), and nDCG@10 of 0.6315 and 0.6372.
 
-**Verified locally on November 13, 2026:** All five service tests passed. I also checked Streamlit startup, a classification example, five retrieved papers with working arXiv links, and the uncached-query warning.
+**Reverified locally on November 27, 2026:** All five service tests passed in 38.371 seconds using the saved local artifacts. I also verified Streamlit in a browser: the classifier predicted `cs.CV` for a computer-vision example, cached semantic search returned five cybersecurity-related papers, an arXiv link opened correctly, and an uncached query produced the intended warning. These checks do not establish exhaustive browser-test coverage.
+
+The [offline GitHub Actions check](.github/workflows/offline-verification.yml) checks Python source syntax and reproduces the committed retrieval metrics without AWS credentials or private model artifacts. It cannot run the full application service tests because the model and FAISS binaries are deliberately excluded from the public repository.
 
 The automated tests require the saved local artifacts. These are service-level tests, not a complete browser test suite.
 
