@@ -28,12 +28,12 @@ from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
-# Locate the original arXiv metadata snapshot relative to the repository.
+# Locate the original arXiv metadata snapshot relative to the repository
 SOURCE_PATH = PROJECT_ROOT / "data" / "arxiv-metadata-oai-snapshot.json"
 
 OUTPUT_DIR = Path(__file__).resolve().parent / "data"
 
-# Restrict classification to eight selected primary arXiv categories.
+# Restrict classification to eight selected primary arXiv categories
 CATEGORIES = (
     "cs.AI",
     "cs.CL",
@@ -45,26 +45,26 @@ CATEGORIES = (
     "cs.RO",
 )
 
-# Fix preprocessing thresholds and the random seed for reproducibility.
+# Fix preprocessing thresholds and the random seed for reproducibility
 MIN_ABSTRACT_WORDS = 30
-TRAIN_SAMPLES_PER_CATEGORY = 5000  # 5,000 papers per category.
+TRAIN_SAMPLES_PER_CATEGORY = 5000  # 5,000 papers per category
 RANDOM_SEED = 42
 
 
-# Collapse whitespace without altering the abstract's scientific terminology.
+# Collapse whitespace without altering the abstract's scientific terminology
 def normalize_abstract(text: str) -> str:
     """Normalize whitespace while preserving scientific terminology"""
     return " ".join(text.split())
 
 
-# Hash normalized lowercase abstracts to detect exact duplicates.
+# Hash normalized lowercase abstracts to detect exact duplicates
 def abstract_hash(text: str) -> str:
     """Create a deterministic hash for exact-duplicate detection"""
     normalized = normalize_abstract(text).lower()
     return hashlib.sha256(normalized.encode("utf-8")).hexdigest()
 
 
-# Read the first arXiv version to determine the original submission date.
+# Read the first arXiv version to determine the original submission date
 def original_submission_date(paper: dict):
     """Extract the original v1 submission timestamp in UTC"""
     versions = paper["versions"]
@@ -80,40 +80,40 @@ def main():
     print("----------------------------------------")
     print("Source:", SOURCE_PATH)
 
-    # Fail early if the original metadata snapshot is missing.
+    # Fail early if the original metadata snapshot is missing
     if not SOURCE_PATH.is_file():
         raise FileNotFoundError(SOURCE_PATH)
 
-    # Group papers by abstract fingerprint and count excluded records.
-    groups = defaultdict(list)  # Group identical normalized abstracts.
+    # Group papers by abstract fingerprint and count excluded records
+    groups = defaultdict(list)  # Group identical normalized abstracts
     short_removed = (
         Counter()
-    )  # Count short abstracts excluded per category.
-    scanned = 0  # Count all records scanned.
+    )  # Count short abstracts excluded per category
+    scanned = 0  # Count all records scanned
 
-    # Read the dataset one record at a time.
+    # Read the dataset one record at a time
     with SOURCE_PATH.open("r", encoding="utf-8") as f:
         for line in f:
             paper = json.loads(line)
             scanned += 1
 
-            # Use the first listed arXiv category as the classification label.
+            # Use the first listed arXiv category as the classification label
             primary = paper["categories"].split()[0]
             if primary not in CATEGORIES:
                 continue
 
-            # Normalize whitespace before enforcing the minimum abstract length.
+            # Normalize whitespace before enforcing the minimum abstract length
             abstract = normalize_abstract(paper["abstract"])
 
             if len(abstract.split()) < MIN_ABSTRACT_WORDS:
                 short_removed[primary] += 1
                 continue
 
-            # Record submission time and the exact-duplicate fingerprint.
+            # Record submission time and the exact-duplicate fingerprint
             created = original_submission_date(paper)
             digest = abstract_hash(abstract)
 
-            # Keep the fields required for reproducible classification splits.
+            # Keep the fields required for reproducible classification splits
             record = {
                 "id": paper["id"],
                 "title": normalize_abstract(paper["title"]),
@@ -124,45 +124,45 @@ def main():
                 "abstract_sha256": digest,
             }
 
-            # Group duplicate abstracts before splitting to prevent exact-text leakage.
+            # Group duplicate abstracts before splitting to prevent exact-text leakage
             groups[digest].append(record)
 
     print("Total records scanned:", scanned)
     print("Unique abstract groups:", len(groups))
 
-    # Track removed duplicates and conflicting-label groups.
+    # Track removed duplicates and conflicting-label groups
     eligible = []
     conflicting_groups = 0
     conflicting_records = 0
     duplicates_removed = 0
 
-    # Resolve duplicate groups before assigning chronological splits.
+    # Resolve duplicate groups before assigning chronological splits
     for records in groups.values():
         labels = {r["label"] for r in records}
 
-        # Exclude identical abstracts with conflicting primary labels.
+        # Exclude identical abstracts with conflicting primary labels
         if len(labels) > 1:
             conflicting_groups += 1
             conflicting_records += len(records)
             continue
 
-        # Keep the earliest paper when identical abstracts share a label.
+        # Keep the earliest paper when identical abstracts share a label
         records.sort(key=lambda r: (r["submitted"], r["id"]))
-        eligible.append(records[0])  # Keep the earliest same-label paper.
-        duplicates_removed += len(records) - 1  # Count duplicate records removed.
+        eligible.append(records[0])  # Keep the earliest same-label paper
+        duplicates_removed += len(records) - 1  # Count duplicate records removed
 
-    # Prepare separate chronological partitions for training and evaluation.
+    # Prepare separate chronological partitions for training and evaluation
     partitions = {
         "train": defaultdict(list),
         "validation": defaultdict(list),
         "test": defaultdict(list),
     }
 
-    # Assign eligible papers using their original submission year.
+    # Assign eligible papers using their original submission year
     for record in eligible:
         year = int(record["submitted"][:4])
 
-        # Separate older training papers from newer evaluation papers.
+        # Separate older training papers from newer evaluation papers
         if year < 2024:
             split = "train"
         elif year == 2024:
@@ -172,14 +172,14 @@ def main():
 
         partitions[split][record["label"]].append(record)
 
-    rng = random.Random(RANDOM_SEED)  # Use a reproducible random generator.
+    rng = random.Random(RANDOM_SEED)  # Use a reproducible random generator
 
-    # Select a balanced training sample for every chosen category.
+    # Select a balanced training sample for every chosen category
     training = []
     for category in CATEGORIES:
         candidates = partitions["train"][category]
 
-        # Reject categories with fewer than the required training examples.
+        # Reject categories with fewer than the required training examples
         if len(candidates) < TRAIN_SAMPLES_PER_CATEGORY:
             raise ValueError(
                 f"Insufficient training papers for {category}: {len(candidates)}"
@@ -187,11 +187,11 @@ def main():
 
         candidates = sorted(
             candidates, key=lambda r: r["id"]
-        )  # Sort before sampling to make the seeded selection deterministic.
-        # Sample exactly 5,000 papers using the fixed random seed.
+        )  # Sort before sampling to make the seeded selection deterministic
+        # Sample exactly 5,000 papers using the fixed random seed
         training.extend(rng.sample(candidates, TRAIN_SAMPLES_PER_CATEGORY))
 
-    # Retain all eligible validation and test papers without balancing them.
+    # Retain all eligible validation and test papers without balancing them
     validation = [
         record
         for category in CATEGORIES
@@ -202,25 +202,25 @@ def main():
         record for category in CATEGORIES for record in partitions["test"][category]
     ]
 
-    # Sort each split deterministically by paper ID.
+    # Sort each split deterministically by paper ID
     datasets = {
         "train": sorted(training, key=lambda r: r["id"]),
         "validation": sorted(validation, key=lambda r: r["id"]),
         "test": sorted(test, key=lambda r: r["id"]),
     }
 
-    # Build abstract-hash sets to check for cross-split leakage.
+    # Build abstract-hash sets to check for cross-split leakage
     all_hashes = {
         split: {r["abstract_sha256"] for r in records}
         for split, records in datasets.items()
     }
 
-    # Verify that no exact normalized abstract occurs in multiple splits.
+    # Verify that no exact normalized abstract occurs in multiple splits
     assert all_hashes["train"].isdisjoint(all_hashes["validation"])
     assert all_hashes["train"].isdisjoint(all_hashes["test"])
     assert all_hashes["validation"].isdisjoint(all_hashes["test"])
 
-    # Record per-category counts for every dataset split.
+    # Record per-category counts for every dataset split
     output_counts = {
         split: dict(sorted(Counter(r["label"] for r in records).items()))
         for split, records in datasets.items()
@@ -247,20 +247,20 @@ def main():
         "category_counts": output_counts,
     }
 
-    # Create the destination directory for prepared datasets.
+    # Create the destination directory for prepared datasets
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
     for split, records in datasets.items():
         destination = OUTPUT_DIR / f"{split}.jsonl"
 
-        # Save the prepared records in JSONL format (each line contains one paper).
+        # Save the prepared records in JSONL format (each line contains one paper)
         with destination.open("w", encoding="utf-8") as f:
             for record in records:
                 f.write(json.dumps(record, ensure_ascii=False) + "\n")
 
         print(f"{split}: {len(records):,} records -> {destination}")
 
-    # Record preprocessing settings, exclusions, and split counts.
+    # Record preprocessing settings, exclusions, and split counts
     manifest_path = OUTPUT_DIR / "manifest.json"
     manifest_path.write_text(
         json.dumps(manifest, indent=2) + "\n",

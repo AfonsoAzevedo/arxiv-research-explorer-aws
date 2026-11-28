@@ -10,12 +10,12 @@ from pathlib import Path
 import joblib
 import numpy as np
 
-# Locate the production model in the project directory.
+# Locate the production model in the project directory
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
 MODEL_PATH = PROJECT_ROOT / "classification/models/full-40000-seed42/classifier.joblib"
 
-# Map the eight arXiv category codes to readable names.
+# Map the eight arXiv category codes to readable names
 CATEGORY_NAMES = {
     "cs.AI": "Artificial Intelligence",
     "cs.CL": "Computation and Language",
@@ -30,25 +30,25 @@ CATEGORY_NAMES = {
 def load_classifier():
     """Load the saved production classifier without retraining it"""
 
-    # Check that the model file exists before loading it.
+    # Check that the model file exists before loading it
     if not MODEL_PATH.is_file():
         raise FileNotFoundError(f"Production classifier not found: {MODEL_PATH}")
 
-    return joblib.load(MODEL_PATH)  # Loads the saved model into memory.
+    return joblib.load(MODEL_PATH)  # Loads the saved model into memory
 
 
 def classify_abstract(model, abstract):
     """Predict the research category and return the top three results"""
 
-    # Reject empty inputs before running the model.
+    # Reject empty inputs before running the model
     if not isinstance(abstract, str) or not abstract.strip():
         raise ValueError("Please enter a research abstract.")
 
-    # Generate predictions using the saved TF-IDF and Logistic Regression pipeline.
+    # Generate predictions using the saved TF-IDF and Logistic Regression pipeline
     probabilities = model.predict_proba([abstract])[0]
     classes = model.classes_
 
-    # Find the three categories with the highest model probabilities.
+    # Find the three categories with the highest model probabilities
     top_indices = np.argsort(probabilities)[::-1][:3]
     predicted_code = str(classes[top_indices[0]])
 
@@ -65,7 +65,7 @@ def classify_abstract(model, abstract):
             }
         )
 
-    # Return predicted categories and scores in the format expected by Streamlit.
+    # Return predicted categories and scores in the format expected by Streamlit
     return {
         "category_code": predicted_code,
         "category_name": CATEGORY_NAMES[predicted_code],
