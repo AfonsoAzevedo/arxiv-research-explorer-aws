@@ -1,4 +1,4 @@
--- Count papers by their first listed category in the raw JSONL dataset.
+-- Count papers by their first listed category in the raw JSONL dataset
 SELECT
     SPLIT_PART(categories, ' ', 1) AS primary_category,
     COUNT(*) AS paper_count
@@ -7,7 +7,7 @@ GROUP BY 1
 ORDER BY paper_count DESC
 LIMIT 10;
 
--- Run the same category analysis against the Parquet dataset.
+-- Run the same category analysis against the Parquet dataset
 SELECT
     SPLIT_PART(categories, ' ', 1) AS primary_category,
     COUNT(*) AS paper_count

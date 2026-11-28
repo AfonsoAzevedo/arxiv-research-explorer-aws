@@ -1,5 +1,5 @@
--- Validate the complete Parquet dataset against the original arXiv metadata.
--- Check record counts, unique IDs, and required metadata fields.
+-- Validate the complete Parquet dataset against the original arXiv metadata
+-- Check record counts, unique IDs, and required metadata fields
 SELECT
     COUNT(*) AS total_papers,
     COUNT(DISTINCT id) AS unique_paper_ids,

@@ -1,4 +1,4 @@
--- Define the raw arXiv metadata table stored in Amazon S3.
+-- Define the raw arXiv metadata table stored in Amazon S3
 CREATE EXTERNAL TABLE IF NOT EXISTS ds483_test.papers_raw (
     id STRING,
     submitter STRING,

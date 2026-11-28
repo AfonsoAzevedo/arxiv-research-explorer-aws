@@ -32,14 +32,14 @@ from classification.diagnostics import (
     train_with_diagnostics,
 )
 
-# Locate the prepared training dataset relative to this script.
+# Locate the prepared training dataset relative to this script
 CLASSIFICATION_DIR = Path(__file__).resolve().parent
 TRAIN_PATH = CLASSIFICATION_DIR / "data" / "train.jsonl"
 
 RANDOM_SEED = 42
 
 
-# Train the classifier on eight selected primary arXiv categories.
+# Train the classifier on eight selected primary arXiv categories
 EXPECTED_CATEGORIES = frozenset({
     "cs.AI", "cs.CL", "cs.CR", "cs.CV",
     "cs.DB", "cs.LG", "cs.NI", "cs.RO",
@@ -58,7 +58,7 @@ def load_training_data(path: Path):
     seen_ids = set()
     seen_hashes = set()
 
-    # Validate each JSONL training record before fitting the pipeline.
+    # Validate each JSONL training record before fitting the pipeline
     with path.open("r", encoding="utf-8") as f:
         for line_number, line in enumerate(f, 1):
             paper = json.loads(line)
@@ -81,7 +81,7 @@ def load_training_data(path: Path):
             if not isinstance(digest, str) or len(digest) != 64:
                 raise ValueError(f"Invalid hash at line {line_number}")
 
-            # Recalculate the abstract hash to detect modified records.
+            # Recalculate the abstract hash to detect modified records
             normalized = " ".join(abstract.split()).lower()
             computed_hash = hashlib.sha256(
                 normalized.encode("utf-8")
@@ -111,13 +111,13 @@ def load_training_data(path: Path):
 
             created = created.astimezone(timezone.utc)
 
-            # Reject post-2023 submissions to preserve chronological evaluation.
+            # Reject post-2023 submissions to preserve chronological evaluation
             if created.year >= 2024:
                 raise ValueError(
                     f"Non-training date at line {line_number}"
                 )
 
-            # Reject duplicate paper IDs and identical abstracts.
+            # Reject duplicate paper IDs and identical abstracts
             if paper_id in seen_ids:
                 raise ValueError(f"Duplicate ID: {paper_id}")
 
@@ -140,7 +140,7 @@ def load_training_data(path: Path):
 def select_balanced_pilot(texts, labels, paper_ids, max_examples):
     """Select a deterministic, balanced subset for a bounded pilot."""
 
-    # Build a balanced subset for optional small training pilots.
+    # Build a balanced subset for optional small training pilots
     category_count = len(EXPECTED_CATEGORIES)
 
     if not (len(texts) == len(labels) == len(paper_ids)):
@@ -166,7 +166,7 @@ def select_balanced_pilot(texts, labels, paper_ids, max_examples):
             "Pilot size must be divisible by the number of categories."
         )
 
-    # Give every category the same number of pilot examples.
+    # Give every category the same number of pilot examples
     per_category = max_examples // category_count
     counts = Counter()
 
@@ -195,10 +195,10 @@ def select_balanced_pilot(texts, labels, paper_ids, max_examples):
     return selected_texts, selected_labels, selected_ids
 
 
-# Combine TF-IDF feature extraction and Logistic Regression in one pipeline.
+# Combine TF-IDF feature extraction and Logistic Regression in one pipeline
 def build_pipeline():
     return Pipeline([
-        # Convert abstracts into word and two-word TF-IDF features.
+        # Convert abstracts into word and two-word TF-IDF features
         ("tfidf", TfidfVectorizer(
             lowercase=True,
             ngram_range=(1, 2),
@@ -208,7 +208,7 @@ def build_pipeline():
             sublinear_tf=True,
             dtype=np.float32,
         )),
-        # Configure Logistic Regression to predict one of eight categories.
+        # Configure Logistic Regression to predict one of eight categories
         ("classifier", LogisticRegression(
             C=1.0,
             max_iter=1000,
@@ -220,7 +220,7 @@ def build_pipeline():
 def verify_production_training_inputs(texts, labels, paper_ids):
     """Verify production inputs without fitting a model."""
 
-    # Verify the approved 40,000-paper input before production fitting.
+    # Verify the approved 40,000-paper input before production fitting
     expected_records = 40000
     expected_per_category = 5000
     expected_sha256 = (
@@ -243,7 +243,7 @@ def verify_production_training_inputs(texts, labels, paper_ids):
     if len(set(paper_ids)) != expected_records:
         raise ValueError("Duplicate paper IDs in production training inputs.")
 
-    # Compare the training file against its approved checksum.
+    # Compare the training file against its approved checksum
     actual_sha256 = hashlib.sha256()
 
     with TRAIN_PATH.open("rb") as stream:
@@ -253,8 +253,8 @@ def verify_production_training_inputs(texts, labels, paper_ids):
     if actual_sha256.hexdigest() != expected_sha256:
         raise ValueError("Production training file checksum mismatch.")
 
-    # Compare loaded input records against the approved source fingerprint.
-    # exactly, including record order and abstract contents.
+    # Compare loaded input records against the approved source fingerprint
+    # exactly, including record order and abstract contents
     verified_texts, verified_labels, verified_ids = load_training_data(
         TRAIN_PATH
     )
@@ -278,7 +278,7 @@ def verify_production_training_inputs(texts, labels, paper_ids):
 def verify_production_authorization(full_train, approval_token):
     """Validate explicit production-training authorization."""
 
-    # Require an explicit confirmation before the full training run.
+    # Require an explicit confirmation before the full training run
     expected_token = "DS483_APPROVE_40000_TRAINING"
 
     if not full_train:
@@ -295,7 +295,7 @@ def verify_production_authorization(full_train, approval_token):
 
 
 def main():
-    # Select dry-run, bounded pilot, or approved full training from the CLI.
+    # Select dry-run, bounded pilot, or approved full training from the CLI
     parser = argparse.ArgumentParser()
     parser.add_argument(
         "--dry-run",
@@ -325,7 +325,7 @@ def main():
     )
     args = parser.parse_args()
 
-    # Require explicit approval and prevent conflicting modes.
+    # Require explicit approval and prevent conflicting modes
     if args.full_train:
         if args.pilot or args.dry_run or args.max_examples:
             raise ValueError("Full training cannot use pilot options.")
@@ -365,20 +365,20 @@ def main():
     print("\nPipeline configuration:")
     print(pipeline)
 
-    # Inspect the input data without fitting or saving a model.
+    # Inspect the input data without fitting or saving a model
     if args.dry_run:
         print("\nDRY RUN PASSED: No model was fitted or saved.")
         return
 
     if args.full_train:
-        # Confirm that training uses the exact approved dataset.
+        # Confirm that training uses the exact approved dataset
         verification = verify_production_training_inputs(
             texts, labels, paper_ids
         )
         print("PRODUCTION DATASET VERIFIED", flush=True)
         print(json.dumps(verification, indent=2), flush=True)
 
-        # Never replace artifacts from an existing experiment.
+        # Never replace artifacts from an existing experiment
         output_dir = (
             CLASSIFICATION_DIR
             / "models"
@@ -389,13 +389,13 @@ def main():
                 f"Production output already exists: {output_dir}"
             )
 
-        # Reuse the pipeline verified during Gate 1.
+        # Reuse the pipeline verified during Gate 1
         print("STARTING FULL TRAINING", flush=True)
         pipeline, diagnostics = train_with_diagnostics(
             pipeline, texts, labels
         )
 
-        # Record measured diagnostics and reproducibility details.
+        # Record measured diagnostics and reproducibility details
         metadata = reproducibility_metadata(
             TRAIN_PATH,
             RANDOM_SEED,
@@ -419,7 +419,7 @@ def main():
         print("FULL TRAINING COMPLETED", flush=True)
         return
 
-    # Run only the requested bounded pilot when selected.
+    # Run only the requested bounded pilot when selected
     if args.pilot:
         X, y, selected_ids = select_balanced_pilot(
             texts, labels, paper_ids, args.max_examples

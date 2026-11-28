@@ -1,5 +1,5 @@
--- Check whether duplicate paper IDs already exist in the raw dataset.
--- Compare these results with the converted Parquet table.
+-- Check whether duplicate paper IDs already exist in the raw dataset
+-- Compare these results with the converted Parquet table
 SELECT
     COUNT(*) AS total_papers,
     COUNT(DISTINCT id) AS unique_paper_ids,

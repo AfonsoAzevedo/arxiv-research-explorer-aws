@@ -1,5 +1,5 @@
--- Convert 1,000 arXiv records from JSONL to compressed Parquet.
--- Keep the original metadata fields to verify schema compatibility.
+-- Convert 1,000 arXiv records from JSONL to compressed Parquet
+-- Keep the original metadata fields to verify schema compatibility
 CREATE TABLE ds483_test.papers_parquet_pilot
 WITH (
     format = 'PARQUET',

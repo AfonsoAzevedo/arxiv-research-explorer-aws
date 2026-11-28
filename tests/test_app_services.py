@@ -23,11 +23,11 @@ class TestClassifierService(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        # Load the production classifier once for all classification tests.
+        # Load the production classifier once for all classification tests
         cls.model = load_classifier()
 
     def test_classification_prediction(self):
-        # Check that the model returns a valid category and three predictions.
+        # Check that the model returns a valid category and three predictions
         abstract = (
             "We propose an image classification system using "
             "convolutional neural networks and vision transformers "
@@ -44,7 +44,7 @@ class TestClassifierService(unittest.TestCase):
         )
 
     def test_empty_abstract(self):
-        # Empty abstracts should be rejected before model inference.
+        # Empty abstracts should be rejected before model inference
         with self.assertRaises(ValueError):
             classify_abstract(self.model, "   ")
 
@@ -54,11 +54,11 @@ class TestSearchService(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        # Load the existing 368-paper FAISS index once.
+        # Load the existing 368-paper FAISS index once
         cls.service = load_search_service()
 
     def test_cached_search(self):
-        # Use an existing cached embedding without invoking Bedrock.
+        # Use an existing cached embedding without invoking Bedrock
         query = (
             "Deep learning methods for detecting "
             "cybersecurity threats and network intrusions"
@@ -79,14 +79,14 @@ class TestSearchService(unittest.TestCase):
             self.assertTrue(paper["arxiv_url"])
 
     def test_uncached_search(self):
-        # The offline service must reject an uncached query.
+        # The offline service must reject an uncached query
         query = "DS483_AUTOMATED_OFFLINE_TEST_20261104"
 
         with self.assertRaises(QueryNotCached):
             find_related_papers(self.service, query)
 
     def test_empty_search(self):
-        # Empty search input should be rejected immediately.
+        # Empty search input should be rejected immediately
         with self.assertRaises(ValueError):
             find_related_papers(self.service, "   ")
 
