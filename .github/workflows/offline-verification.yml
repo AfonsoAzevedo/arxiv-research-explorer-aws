@@ -19,6 +19,8 @@ jobs:
           python-version: "3.12"
       - name: Check Python source syntax
         run: python -m compileall -q app classification semantic_search tests
+      - name: Verify comment style
+        run: python tests/check_comment_style.py
       - name: Reproduce saved retrieval results
         shell: bash
         run: |
