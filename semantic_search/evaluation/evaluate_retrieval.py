@@ -39,8 +39,7 @@ def evaluate_ranking(results, judgments, ideal_grades):
 
 
 def main():
-    # Load the approved judgments, keyed by query and candidate paper.
-    # Read the approved relevance grades for each query and candidate paper
+    # Read approved relevance grades keyed by query and candidate paper.
     with JUDGMENTS_PATH.open(
         encoding="utf-8-sig", newline=""
     ) as handle:

@@ -1,0 +1,30 @@
+name: Offline verification
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  reproducibility:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Check Python source syntax
+        run: python -m compileall -q app classification semantic_search tests
+      - name: Reproduce saved retrieval results
+        shell: bash
+        run: |
+          python semantic_search/evaluation/evaluate_retrieval.py > /tmp/retrieval-metrics.txt
+          cat /tmp/retrieval-metrics.txt
+          grep -Fq 'TF-IDF: 0.5400' /tmp/retrieval-metrics.txt
+          grep -Fq 'Titan:  0.6200' /tmp/retrieval-metrics.txt
+          grep -Fq 'TF-IDF: 0.6315' /tmp/retrieval-metrics.txt
+          grep -Fq 'Titan:  0.6372' /tmp/retrieval-metrics.txt
