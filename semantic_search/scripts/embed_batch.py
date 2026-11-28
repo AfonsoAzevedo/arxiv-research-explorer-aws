@@ -8,15 +8,15 @@ import os
 import secrets
 from pathlib import Path
 
-# Refuse optimized Python because assertions protect paid-request controls.
+# Refuse optimized Python because assertions protect paid-request controls
 if not __debug__:
     raise RuntimeError("Do not run embedding batches with Python -O")
 
-# Resolve batch artifacts relative to the repository root.
+# Resolve batch artifacts relative to the repository root
 ROOT = Path(__file__).resolve().parents[2]
 BATCH_DIRECTORY = ROOT / "semantic_search/data/embeddings_25k"
 
-# Configure normalized 512-dimensional Titan V2 embeddings in us-east-1.
+# Configure normalized 512-dimensional Titan V2 embeddings in us-east-1
 MODEL_ID = "amazon.titan-embed-text-v2:0"
 REGION = "us-east-1"
 DIMENSIONS = 512
@@ -30,7 +30,7 @@ def load_json(path):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-# Verify batch manifests before creating a Bedrock client.
+# Verify batch manifests before creating a Bedrock client
 def verify_manifest(path, expected_sha):
     assert path.is_file(), "Manifest does not exist"
     assert sha256(path) == expected_sha, "Manifest checksum mismatch"
@@ -64,12 +64,12 @@ def verify_manifest(path, expected_sha):
     ids = [p["paper_id"] for p in papers]
     assert len(set(ids)) == len(ids)
 
-    # Check the source dataset fingerprint before embedding.
+    # Check the source dataset fingerprint before embedding
     dataset = ROOT / manifest["source_dataset"]
     assert dataset.is_file()
     assert sha256(dataset) == manifest["source_dataset_sha256"]
 
-    # Match approved paper IDs to their recorded input texts.
+    # Match approved paper IDs to their recorded input texts
     expected = {p["paper_id"]: p for p in papers}
     inputs = {}
 
@@ -87,7 +87,7 @@ def verify_manifest(path, expected_sha):
 
     assert set(inputs) == set(expected)
 
-    # Verify text length and checksum for each planned request.
+    # Verify text length and checksum for each planned request
     for paper_id, item in expected.items():
         text = inputs[paper_id]
 
@@ -106,7 +106,7 @@ def verify_manifest(path, expected_sha):
 
 
 
-# Use atomic checkpoint writes to survive interrupted runs.
+# Use atomic checkpoint writes to survive interrupted runs
 def atomic_json(path, value):
     """Atomically replace a checkpoint, cleaning up failed writes."""
 
@@ -115,7 +115,7 @@ def atomic_json(path, value):
 
     assert path.parent.is_dir(), "Checkpoint directory missing"
 
-    # Serialize fully before creating a temporary file.
+    # Serialize fully before creating a temporary file
     payload = json.dumps(value, indent=2, allow_nan=False) + "\n"
 
     created = False
@@ -143,7 +143,7 @@ def atomic_json(path, value):
 
 
 
-# Require authorization bound to the exact batch manifest.
+# Require authorization bound to the exact batch manifest
 def verify_authorization(manifest, manifest_sha):
     """Verify explicit authorization for exactly one batch."""
 
@@ -178,7 +178,7 @@ def verify_authorization(manifest, manifest_sha):
 
 
 
-# Use an exclusive lock to prevent concurrent paid requests.
+# Use an exclusive lock to prevent concurrent paid requests
 def acquire_execution_lock(batch_id):
     """Create an exclusive lock with an ownership token."""
 
@@ -224,7 +224,7 @@ def release_execution_lock(lock_path, token):
     lock_path.unlink()
 
 
-# Inspect the request journal before resuming a batch.
+# Inspect the request journal before resuming a batch
 def inspect_checkpoint(manifest, manifest_sha):
     """Inspect an existing request journal without modifying it."""
 
@@ -314,7 +314,7 @@ def inspect_checkpoint(manifest, manifest_sha):
             "Unresolved request without execution lock"
         )
 
-    # Require review even when a stale lock has no unresolved requests.
+    # Require review even when a stale lock has no unresolved requests
     assert not (lock_path.exists() and not unresolved), (
         "Unexpected execution lock. Manual review required."
     )
@@ -324,7 +324,7 @@ def inspect_checkpoint(manifest, manifest_sha):
 
 
 
-# Create the Bedrock client only after authorization checks.
+# Create the Bedrock client only after authorization checks
 def create_bedrock_client():
     """Create a region-specific Bedrock Runtime client.
 
@@ -344,7 +344,7 @@ def create_bedrock_client():
     )
 
 
-# Record each authorized attempt before invoking Titan.
+# Record each authorized attempt before invoking Titan
 def execute_batch(manifest, manifest_sha, inputs, client, sleep_fn):
     """Execute one authorized batch with durable per-request journaling.
 
@@ -369,7 +369,7 @@ def execute_batch(manifest, manifest_sha, inputs, client, sleep_fn):
     lock_path, owner_token = acquire_execution_lock(batch_id)
 
     try:
-        # Revalidate after acquiring the exclusive lock.
+        # Revalidate after acquiring the exclusive lock
         completed, attempts, unresolved = inspect_locked_state(
             manifest, manifest_sha
         )
@@ -386,7 +386,7 @@ def execute_batch(manifest, manifest_sha, inputs, client, sleep_fn):
                 "results": {},
             }
 
-        # Skip paper IDs with validated saved embeddings.
+        # Skip paper IDs with validated saved embeddings
         for paper in manifest["papers"]:
             paper_id = paper["paper_id"]
 
@@ -397,10 +397,10 @@ def execute_batch(manifest, manifest_sha, inputs, client, sleep_fn):
                 manifest["maximum_new_requests"]
             )
 
-            # Pacing occurs before reservation.
+            # Pacing occurs before reservation
             sleep_fn(5)
 
-            # Record a pending request before invoking Bedrock.
+            # Record a pending request before invoking Bedrock
             state["attempts"].append({
                 "paper_id": paper_id,
                 "status": "reserved",
@@ -409,8 +409,8 @@ def execute_batch(manifest, manifest_sha, inputs, client, sleep_fn):
 
             atomic_json(state_path, state)
 
-            # Never automatically retry a reserved attempt.
-            # Request one normalized embedding from Titan V2.
+            # Never automatically retry a reserved attempt
+            # Request one normalized embedding from Titan V2
             response = client.invoke_model(
                 modelId=MODEL_ID,
                 contentType="application/json",
@@ -439,7 +439,7 @@ def execute_batch(manifest, manifest_sha, inputs, client, sleep_fn):
             assert abs(norm - 1.0) < 0.01
             assert type(tokens) is int and tokens > 0
 
-            # Persist validated vectors and token counts.
+            # Persist validated vectors and token counts
             state["results"][paper_id] = {
                 "embedding": vector,
                 "input_tokens": tokens,
@@ -453,9 +453,9 @@ def execute_batch(manifest, manifest_sha, inputs, client, sleep_fn):
             print("SAVED:", paper_id, "tokens:", tokens)
 
     finally:
-        # Release only when there are no unresolved reservations.
-        # The lock belongs to this execution and must not be.
-        # removed if its checkpoint cannot be inspected safely.
+        # Release only when there are no unresolved reservations
+        # The lock belongs to this execution and must not be
+        # removed if its checkpoint cannot be inspected safely
         if not state_path.exists():
             release_execution_lock(lock_path, owner_token)
         else:
@@ -473,7 +473,7 @@ def execute_batch(manifest, manifest_sha, inputs, client, sleep_fn):
 
 
 
-# Recheck checkpoint integrity under the exclusive lock.
+# Recheck checkpoint integrity under the exclusive lock
 def inspect_locked_state(manifest, manifest_sha):
     """Fully validate checkpoint while holding our execution lock."""
     import math
@@ -557,7 +557,7 @@ def inspect_locked_state(manifest, manifest_sha):
     return len(completed), len(attempts), len(unresolved)
 
 
-# Default to dry-run unless execution is explicitly authorized.
+# Default to dry-run unless execution is explicitly authorized
 def main():
     parser = argparse.ArgumentParser(
         description="Reusable Titan V2 embedding runner"
@@ -624,7 +624,7 @@ def main():
         print("Files modified by runner: 0")
         return
 
-    # These checks MUST precede client construction.
+    # These checks MUST precede client construction
     assert unresolved == 0, (
         "Unresolved request. Manual review required."
     )
