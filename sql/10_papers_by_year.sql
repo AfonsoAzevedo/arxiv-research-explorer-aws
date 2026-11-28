@@ -1,5 +1,5 @@
--- Analyze the number of arXiv papers submitted each year.
--- Use the first version to identify the original submission year.
+-- Analyze the number of arXiv papers submitted each year
+-- Use the first version to identify the original submission year
 SELECT
     YEAR(
         DATE_PARSE(

@@ -1,5 +1,5 @@
--- Validate the number of records stored in the Parquet pilot.
--- Check that paper IDs and original submission dates are readable.
+-- Validate the number of records stored in the Parquet pilot
+-- Check that paper IDs and original submission dates are readable
 SELECT
     COUNT(*) AS total_papers,
     COUNT(DISTINCT id) AS unique_paper_ids,
