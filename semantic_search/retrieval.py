@@ -1,13 +1,13 @@
-# Reads paper identifiers and metadata
+# Load indexed paper identifiers and metadata.
 import json
 
-# Locates saved files
+# Resolve local index and metadata paths.
 from pathlib import Path
 
-# Loads and searches the vector index
+# Search the persisted FAISS similarity index.
 import faiss
 
-# Processes numerical embedding vectors
+# Prepare normalized NumPy vectors for similarity search.
 import numpy as np
 
 ROOT = Path(__file__).resolve().parent
@@ -18,47 +18,46 @@ DIMENSIONS = 512
 
 class SemanticRetriever:
     def __init__(self, index_size=312, corpus_path=None):
-        # Validate the requested index
+        # Accept only the supported 312- and 368-paper indexes.
         if type(index_size) is not int or index_size not in SUPPORTED_INDEX_SIZES:
             raise ValueError("Supported index sizes: 312 or 368")
 
-        # Locate the FAISS files
+        # Resolve the index and corresponding paper-ID map.
         index_directory = DATA / f"faiss_{index_size}"
         index_path = (
             index_directory / "index.faiss"
-        )  # index.faiss Stores the FAISS index containing numerical vectors and the structures used to search them
+        )  # Load the persisted vector index.
         mapping_path = (
             index_directory / "paper_ids.json"
-        )  # paper_ids.json Stores the paper identifiers associated with positions in that index
+        )  # Map index positions to paper IDs.
 
-        # Load the index and paper identifiers
+        # Read the saved FAISS index and paper-ID mapping.
         self.index = faiss.read_index(str(index_path))
-        # Read the paper-ID mapping
+        # Map FAISS positions to arXiv identifiers.
         self.paper_ids = json.loads(mapping_path.read_text(encoding="utf-8"))
 
-        # Validate the FAISS index
-        assert self.index.d == DIMENSIONS  # FAISS uses 512-dimensional vectors
+        # Verify dimension, metric, size, and unique IDs.
+        assert self.index.d == DIMENSIONS  # Require 512-dimensional vectors.
         assert (
             self.index.metric_type == faiss.METRIC_INNER_PRODUCT
-        )  # FAISS uses inner-product similarity
+        )  # Require inner-product ranking.
         assert (
             self.index.ntotal == len(self.paper_ids) == index_size
-        )  # The index and ID mapping contain the expected number of entries
+        )  # Match vector and ID counts.
         assert (
             len(set(self.paper_ids)) == index_size
-        )  # Every paper identifier is unique
+        )  # Reject duplicate paper IDs.
 
-        # Load the paper metadata
+        # Load metadata for the papers indexed by FAISS.
         wanted = set(
             self.paper_ids
-        )  # Contains the paper indetifiers stored in the FAISS index
+        )  # Select metadata for indexed IDs.
         self.papers = {}
 
-        # Allow a smaller metadata file while keeping the original default
+        # Select corpus metadata without changing the default file.
         selected_corpus = Path(corpus_path) if corpus_path is not None else CORPUS_PATH
 
-        # Reading the metadata
-        # Parse its JSON record -> Extract its paper ID -> Check whether that ID belongs to the FAISS index -> Store the paper's metadata if it matches
+        # Read metadata for the exact paper IDs in the index.
         with selected_corpus.open(encoding="utf-8") as file:
             for line in file:
                 paper = json.loads(line)
@@ -70,56 +69,54 @@ class SemanticRetriever:
 
         assert (
             set(self.papers) == wanted
-        )  # Checks that metadata was found for every paper in the index
+        )  # Require metadata for every indexed paper.
 
     def search(self, embedding, top_k=5, exclude_id=None):
-        # Validate how many papers I want
+        # Require a top-k value between one and twenty.
         if type(top_k) is not int or not 1 <= top_k <= 20:
             raise ValueError("top_k must be between 1 and 20")
 
-        # Convert the embedding into a numpy array (cached embeddings are stored as list of numbers in JSON files)
+        # Convert the cached embedding to a float32 NumPy vector.
         vector = np.asarray(embedding, dtype=np.float32)
 
-        # Input validation
+        # Reject invalid vector dimensions and values.
         if vector.shape != (DIMENSIONS,):
             raise ValueError("Expected a 512-dimensional vector")
 
         if not np.isfinite(vector).all():
             raise ValueError("Embedding contains nonfinite values")
 
-        # Calculate the norm
+        # Calculate the query-vector magnitude.
         norm = float(np.linalg.norm(vector))
 
-        # Verifie the vector is approximately normalized
+        # Require an approximately normalized query vector.
         if not 0.99 <= norm <= 1.01:
             raise ValueError("Embedding must be normalized")
 
-        # Normalize and reshape the vector
-        # vector / norm and new vector: (1, 512)
-        # Make the array contiguous
+        # Normalize and reshape the query into a contiguous FAISS row.
         vector = np.ascontiguousarray((vector / norm).reshape(1, -1))
 
-        # Determine how many neighbors to search
+        # Request an additional neighbor when excluding a paper ID.
         search_k = min(self.index.ntotal, top_k + (1 if exclude_id is not None else 0))
 
-        # Perform the actual FAISS search
+        # Retrieve the highest-scoring inner-product neighbors.
         scores, positions = self.index.search(vector, search_k)
         results = []
 
         for position, score in zip(positions[0], scores[0]):
-            if position < 0:  # Skip invalid positions
+            if position < 0:  # Skip invalid index positions.
                 continue
 
             paper_id = self.paper_ids[int(position)]
 
-            # If the retrieved paper matches the excluded ID, the loop skips it
+            # Exclude the query paper when self-retrieval is disabled.
             if paper_id == exclude_id:
                 continue
 
-            # Retrieve its metadata
+            # Join vector positions to their paper metadata.
             paper = self.papers[paper_id]
 
-            # Build the result
+            # Return metadata, cosine score, and arXiv links.
             results.append(
                 {
                     "paper_id": paper_id,
@@ -131,7 +128,7 @@ class SemanticRetriever:
                 }
             )
 
-            # Stop after enough results
+            # Stop after collecting the requested number of papers.
             if len(results) == top_k:
                 break
 

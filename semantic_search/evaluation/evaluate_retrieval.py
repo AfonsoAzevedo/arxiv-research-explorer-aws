@@ -45,12 +45,12 @@ def main():
     ) as handle:
         rows = list(csv.DictReader(handle))
 
-    # Check that all 174 approved judgments are present
+    # Require all 174 approved relevance judgments.
     assert len(rows) == 174
 
     judgments = {}
 
-    # Match every relevance grade to its query and paper ID
+    # Key each grade by its query and candidate paper ID.
     for row in rows:
         key = (row["query_id"], row["candidate_id"])
         grade = int(row["relevance_grade"])
@@ -59,19 +59,19 @@ def main():
         assert key not in judgments
         judgments[key] = grade
 
-    # Load the saved TF-IDF and Titan rankings for the same 368 papers
+    # Read both systems' rankings from the same 368-paper corpus.
     rankings = json.loads(RANKINGS_PATH.read_text())
     assert rankings["corpus_size"] == 368
     assert rankings["query_count"] == 10
 
     results = []
 
-    # Evaluate both retrieval methods using the same query
+    # Compare both methods with the same queries and relevance grades.
     for query in rankings["queries"]:
         query_id = query["query_id"]
 
-        # The ideal ranking uses the pooled relevance judgments.
-        # Build the shared relevance pool from both methods' top results
+        # Normalize nDCG against the ideal pooled relevance ordering.
+        # Pool unique top-ten candidates from both methods.
         pool = {
             paper_id: grade
             for (qid, paper_id), grade in judgments.items()
@@ -85,14 +85,13 @@ def main():
         }
 
         assert set(pool) == expected_ids
-        # Use the best possible ordering to normalize nDCG
         ideal_grades = sorted(pool.values(), reverse=True)
 
-        # Calculate Precision@5 and nDCG@10 for TF-IDF
+        # Evaluate lexical ranking metrics against shared judgments.
         tfidf = evaluate_ranking(
             query["tfidf_top_10"], pool, ideal_grades
         )
-        # Calculate the same metrics for Titan embeddings
+        # Evaluate Titan metrics against the same judgments.
         titan = evaluate_ranking(
             query["titan_top_10"], pool, ideal_grades
         )
@@ -109,7 +108,7 @@ def main():
     print("Judgments:", len(judgments))
     print()
 
-    # Average each metric across the ten evaluation queries
+    # Report mean retrieval metrics across ten queries.
     for metric in ("precision_at_5", "ndcg_at_10"):
         lexical = [
             row["tfidf"][metric] for row in results

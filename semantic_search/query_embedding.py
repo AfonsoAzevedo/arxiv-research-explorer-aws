@@ -1,17 +1,17 @@
-# Generates SHA-256 hashes for cache identifiers
+# Create deterministic cache keys for embedding requests.
 import hashlib
 
-# Reads and writes JSON data
+# Serialize query-embedding records as JSON.
 import json
 
-# Performs mathematical operations to validate embedding vectors
+# Validate embedding values and unit normalization.
 import math
 
 REGION = "us-east-1"
 MODEL_ID = "amazon.titan-embed-text-v2:0"
 DIMENSIONS = 512
 NORMALIZE = True
-MAX_QUERY_CHARS = 1000  # Limit research queries to 1000 characters
+MAX_QUERY_CHARS = 1000  # Limit queries to 1,000 characters.
 
 
 def validate_query(query):
@@ -21,7 +21,7 @@ def validate_query(query):
 
     query = query.strip()
 
-    # Input validation
+    # Reject malformed, empty, or oversized research queries.
     if not query:
         raise ValueError("Query cannot be empty")
 
@@ -38,7 +38,7 @@ def cache_key(query):
     """Bind query identity to the exact embedding configuration"""
     query = validate_query(query)
 
-    # Dictionary comparing the query and embedding config
+    # Bind each cache key to its query and model configuration.
     configuration = {
         "query": query,
         "model_id": MODEL_ID,
@@ -47,18 +47,17 @@ def cache_key(query):
         "normalize": NORMALIZE,
     }
 
-    # Convert configuration into JSON string
+    # Serialize configuration deterministically before hashing.
     canonical = json.dumps(
         configuration,
-        sort_keys=True,  # Sort dictionary keys alphabetically
-        ensure_ascii=False,  # Preserves Unicode characters
+        sort_keys=True,  # Sort keys for deterministic hashes.
+        ensure_ascii=False,  # Preserve Unicode query text.
     )
 
-    # Convert the JSON into bytes
+    # Hash the canonical UTF-8 configuration to identify the cache entry.
     return hashlib.sha256(
         canonical.encode("utf-8")
-    ).hexdigest()  # .hexdigest() returns the hash as a 64 char string
-    # -> I use this hash for a consistent identifier for the cached embedding
+    ).hexdigest()  # Generate a 64-character SHA-256 key.
 
 
 def validate_embedding_response(response):
@@ -66,15 +65,15 @@ def validate_embedding_response(response):
     if not isinstance(response, dict):
         raise ValueError("Invalid response format")
 
-    # Extract the embedding and token count
+    # Extract the Titan embedding and input token count.
     vector = response.get("embedding")
     tokens = response.get("inputTextTokenCount")
 
-    # Check embedding dimensions
+    # Require exactly 512 embedding dimensions.
     if not isinstance(vector, list) or len(vector) != DIMENSIONS:
         raise ValueError("Expected 512 embedding dimensions")
 
-    # Verify every element on the embedding
+    # Reject nonnumeric or nonfinite embedding components.
     if not all(
         isinstance(value, (int, float))
         and not isinstance(value, bool)
@@ -83,21 +82,21 @@ def validate_embedding_response(response):
     ):
         raise ValueError("Invalid embedding values")
 
-    # Calculate vector magnitude
+    # Measure vector length before accepting the response.
     norm = math.sqrt(sum(value * value for value in vector))
 
-    # Verify normalization, I allow a tollerance
+    # Accept vectors with a norm within 0.01 of one.
     if not math.isfinite(norm) or abs(norm - 1.0) > 0.01:
         raise ValueError("Embedding must be normalized")
 
-    # Validate the token count
+    # Verify a valid input token count.
     if type(tokens) is not int or not 0 < tokens <= 8192:
         raise ValueError("Invalid input token count")
 
     return {
-        "embedding": vector,  # The validated 512 dimensional vector
-        "inputTextTokenCount": tokens,  # The amount of tokens
-        "vector_norm": norm,  # The calculated vector magnitude
+        "embedding": vector,  # Return the validated 512-dimensional vector.
+        "inputTextTokenCount": tokens,  # Return the input token count.
+        "vector_norm": norm,  # Return the computed vector norm.
     }
 
 
@@ -105,54 +104,54 @@ def load_cached_embedding(query, cache_dir):
     """Return a validated cached response, or None if absent"""
     from pathlib import Path
 
-    key = cache_key(query)  # Generate the cache identifier
+    key = cache_key(query)  # Compute the deterministic key.
 
-    # Construct the filename
+    # Derive the cache path from the deterministic key.
     cache_dir = Path(cache_dir)
     path = cache_dir / f"{key}.json"
 
-    # Check if the file exists
+    # Return no result when the query is not cached.
     if not path.exists():
         return None
 
-    # Read the cached JSON file
+    # Read a saved response without invoking Bedrock.
     record = json.loads(
         path.read_text(encoding="utf-8")
-    )  # Converts the JSON string into a python object
+    )  # Parse the cached JSON response.
 
-    # Check the cache key
+    # Reject mismatched cached identifiers.
     if record["cache_key"] != key:
         raise ValueError("Cache key mismatch")
 
-    # Verify the query
+    # Verify that the stored query text matches the request.
     if record["query"] != validate_query(query):
         raise ValueError("Cached query mismatch")
 
-    # Validate and return the embedding
+    # Validate cached embedding values before retrieval.
     return validate_embedding_response(record["response"])
 
-# Function goal's: preserve valid cached embeddings and reduce the risk of incomplete or conflicting cache files.
+# Protect cached embeddings against incomplete or conflicting writes.
 def save_cached_embedding(query, response, cache_dir):
     """Save a validated response without overwriting existing data"""
     import os
     from pathlib import Path
 
-    # Validate the query and embedding
+    # Validate query text and Titan response before caching.
     query = validate_query(query)
     validated = validate_embedding_response(response)
 
-    # Prepare the cache directory
+    # Create the destination for cached embeddings.
     key = cache_key(query)
     cache_dir = Path(cache_dir)
-    cache_dir.mkdir(parents=True, exist_ok=True)  # Creates the cache directory
+    cache_dir.mkdir(parents=True, exist_ok=True)  # Create the directory if necessary.
 
-    # Define the final and temporary filenames
-    path = cache_dir / f"{key}.json"  # The final JSON cache file
+    # Use a temporary file to avoid publishing incomplete data.
+    path = cache_dir / f"{key}.json"  # Use the final cache file path.
     temporary = (
         cache_dir / f".{key}.tmp"
-    )  # 	A temporary file used during saving (just to be safe if it crashes)
+    )  # Use a temporary path to avoid partial writes.
 
-    # Handle an embedding that already exists
+    # Reuse existing cache entries only when the contents match.
     if path.exists():
         existing = load_cached_embedding(query, cache_dir)
 
@@ -161,7 +160,7 @@ def save_cached_embedding(query, response, cache_dir):
 
         return path
 
-    # Prepare the JSON record
+    # Record the query, cache key, and validated response.
     record = {
         "cache_key": key,
         "query": query,
@@ -171,7 +170,7 @@ def save_cached_embedding(query, response, cache_dir):
         },
     }
 
-    # Convert the record to JSON
+    # Serialize the response to JSON.
     payload = (
         json.dumps(
             record,
@@ -181,25 +180,21 @@ def save_cached_embedding(query, response, cache_dir):
         + "\n"
     )
 
-    # Create the temporary file
-    # Open the file for writing
-    # Create the file if it doesn't exist
-    # Fail if the file already exists
-    # Give the file owner read and write permissions
+    # Create a private, exclusive temporary file to prevent collisions.
     fd = os.open(
         temporary,
         os.O_WRONLY | os.O_CREAT | os.O_EXCL,
         0o600,
     )
 
-    # Publish the completed file
+    # Write and flush the complete temporary cache entry.
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as file:
             file.write(payload)
             file.flush()
             os.fsync(file.fileno())
 
-        # Publish exclusively: never replace another writer's entry
+        # Publish without replacing another writer's file.
         try:
             os.link(temporary, path)
         except FileExistsError:
@@ -207,16 +202,16 @@ def save_cached_embedding(query, response, cache_dir):
             if existing != validated:
                 raise ValueError("Conflicting concurrent cache entry")
 
-        # Synchronyze the directory
+        # Synchronize the directory after publishing the cache entry.
         dir_fd = os.open(cache_dir, os.O_RDONLY)
         try:
             os.fsync(dir_fd)
         finally:
             os.close(dir_fd)
 
-    # Clean up the temporary file
+    # Remove the temporary entry after success or failure.
     finally:
         if temporary.exists():
-            temporary.unlink()  # Deleles temporary file
+            temporary.unlink()  # Remove the temporary file.
 
-    return path  # Return the saved file location
+    return path  # Return the saved cache path.

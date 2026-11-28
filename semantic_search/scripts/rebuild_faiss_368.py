@@ -16,13 +16,13 @@ from pathlib import Path
 import faiss
 import numpy as np
 
-# Allow read-only testing directly from a GitHub branch through standard input
+# Support read-only reconstruction checks using local artifacts.
 PROJECT_ROOT = (
     Path.cwd() if __file__ == "<stdin>" else Path(__file__).resolve().parents[2]
 )
 DATA = PROJECT_ROOT / "semantic_search/data"
 
-# Locate the saved baseline, expansion files, and final provenance
+# Locate baseline, expansion state, and source fingerprints.
 BASELINE = DATA / "faiss_312"
 EXPANSION = DATA / "embeddings_25k"
 FINAL = DATA / "faiss_368"
@@ -54,7 +54,7 @@ def verify_sources():
 
     provenance = read_json(PROVENANCE)
 
-    # Confirm the intended index configuration and number of papers
+    # Verify index dimensions, similarity metric, and corpus size.
     expected = {
         "index_type": "IndexFlatIP",
         "dimensions": DIMENSIONS,
@@ -68,7 +68,7 @@ def verify_sources():
         if provenance.get(key) != value:
             raise ValueError(f"Unexpected provenance field: {key}")
 
-    # Reject changed input files before rebuilding the index
+    # Check source hashes against recorded provenance.
     sources = {
         "baseline_index_sha256": BASELINE_INDEX,
         "baseline_mapping_sha256": BASELINE_IDS,
@@ -92,7 +92,7 @@ def rebuild_index():
     manifest = read_json(EXPANSION_MANIFEST)
     state = read_json(EXPANSION_STATE)
 
-    # Check that the expansion checkpoint belongs to this exact manifest
+    # Bind the expansion checkpoint to its approved manifest.
     if state.get("manifest_sha256") != provenance["expansion_manifest_sha256"]:
         raise ValueError("Expansion checkpoint and manifest do not match")
 
@@ -109,7 +109,7 @@ def rebuild_index():
     additional_ids = [paper["paper_id"] for paper in manifest["papers"]]
     results = state["results"]
 
-    # Verify paper counts, uniqueness, and completed embedding requests
+    # Verify completeness and uniqueness of all paper IDs.
     if len(original_ids) != BASELINE_SIZE or len(additional_ids) != EXPANSION_SIZE:
         raise ValueError("Unexpected number of papers")
 
@@ -124,7 +124,7 @@ def rebuild_index():
     if any(attempt["status"] != "completed" for attempt in state["attempts"]):
         raise ValueError("Unresolved expansion requests")
 
-    # Load the original normalized inner-product index without changing it
+    # Read the original 312-paper index without modifying it.
     index = faiss.read_index(str(BASELINE_INDEX))
 
     if (
@@ -134,7 +134,7 @@ def rebuild_index():
     ):
         raise ValueError("Unexpected baseline FAISS index")
 
-    # Collect the saved expansion vectors in the exact manifest order
+    # Append expansion vectors in the recorded order.
     vectors = np.asarray(
         [results[paper_id]["embedding"] for paper_id in additional_ids],
         dtype=np.float32,
@@ -150,14 +150,14 @@ def rebuild_index():
     if not np.allclose(norms, 1.0, atol=0.01):
         raise ValueError("Expansion vectors must be normalized")
 
-    # Normalize before inner-product search so scores equal cosine similarity
+    # Normalize vectors to make inner-product scores equal cosine similarity.
     faiss.normalize_L2(vectors)
     index.add(vectors)
 
     if index.ntotal != INDEX_SIZE:
         raise ValueError("Reconstructed index has the wrong paper count")
 
-    # Check that all indexed vectors retrieve themselves as the closest match
+    # Verify that each indexed vector retrieves itself first.
     all_vectors = np.stack(
         [index.reconstruct(position) for position in range(INDEX_SIZE)]
     )
@@ -210,7 +210,7 @@ def compare_saved_index(index, paper_ids, reconstructed):
 def save_copy(output_dir, index, paper_ids, provenance):
     """Write a separate reconstruction without replacing existing files"""
 
-    # Refuse an existing directory to protect the original index
+    # Write only into a new directory to protect saved artifacts.
     output_dir.mkdir(parents=True, exist_ok=False)
 
     index_path = output_dir / "index.faiss"
@@ -224,7 +224,7 @@ def save_copy(output_dir, index, paper_ids, provenance):
         encoding="utf-8",
     )
 
-    # Load the written copy once more before reporting success
+    # Reload the reconstructed index to verify the saved copy.
     loaded = faiss.read_index(str(index_path))
     if loaded.ntotal != INDEX_SIZE or read_json(ids_path) != paper_ids:
         raise ValueError("Saved reconstruction did not validate")
