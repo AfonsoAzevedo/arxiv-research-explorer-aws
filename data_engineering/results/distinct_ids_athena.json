@@ -1,0 +1,19 @@
+{
+  "source": "Amazon Athena GetQueryResults",
+  "region": "us-east-1",
+  "query_execution_id": "427002bb-ade4-497a-8881-cec9035b1964",
+  "query": "-- Check whether duplicate paper IDs already exist in the raw dataset.\n-- Compare these results with the converted Parquet table.\nSELECT\n    COUNT(*) AS total_papers,\n    COUNT(DISTINCT id) AS unique_paper_ids,\n    COUNT(*) - COUNT(DISTINCT id) AS duplicate_id_occurrences\nFROM ds483_test.papers_raw",
+  "status": "SUCCEEDED",
+  "result_rows": [
+    [
+      "total_papers",
+      "unique_paper_ids",
+      "duplicate_id_occurrences"
+    ],
+    [
+      "3233620",
+      "3233527",
+      "93"
+    ]
+  ]
+}

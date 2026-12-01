@@ -1,0 +1,14 @@
+{
+  "training_records": 40000,
+  "training_seconds": 26.36140982300003,
+  "peak_process_rss_mib": 831.13671875,
+  "tfidf_features": 100000,
+  "optimizer_iterations": [
+    69
+  ],
+  "max_iterations": 1000,
+  "convergence_warnings": [],
+  "other_warnings": [],
+  "serialized_model_mib": 6.664409637451172,
+  "model_sha256": "60f84cbc1d99a9cff44bf089cec25e0ba4343575cab51ca3a3218777f83533e1"
+}

@@ -1,0 +1,73 @@
+{
+  "status": "reconstructed_and_verified_against_published_rankings",
+  "provenance_note": "Post-hoc reconstruction, not the original historical builder script",
+  "aws_requests": 0,
+  "source": "semantic_search/data/application_368.jsonl",
+  "source_sha256": "8eafcf94ab80818a491bdbe5f016d6ca4587814a017919f30d567fc58d539804",
+  "metadata_source_corpus_sha256": "3e2679c47a04166467ea3b848748787fe4fea62993568fc485eb891e0c639a7c",
+  "source_hash_matches_metadata": false,
+  "recorded_tfidf_artifact_sha256": "a1cddeb1b23d9c0707fe27fbb0db15eee08f4a80a350a38ac0a57cc533950776",
+  "recorded_artifact_rebuilt_byte_identically": false,
+  "corpus_size": 368,
+  "query_count": 10,
+  "rank_positions_matched": 100,
+  "max_score_difference": 1.4901161193847656e-08,
+  "vocabulary_size": 42739,
+  "matrix_shape": [
+    368,
+    42739
+  ],
+  "matrix_nnz": 70177,
+  "per_query": [
+    {
+      "query_id": "2308.05563",
+      "top_10_id_matches": 10,
+      "max_rank_score_delta": 3.725290298461914e-09
+    },
+    {
+      "query_id": "2411.00964",
+      "top_10_id_matches": 10,
+      "max_rank_score_delta": 3.725290298461914e-09
+    },
+    {
+      "query_id": "2606.18198",
+      "top_10_id_matches": 10,
+      "max_rank_score_delta": 3.725290298461914e-09
+    },
+    {
+      "query_id": "2203.07000",
+      "top_10_id_matches": 10,
+      "max_rank_score_delta": 7.450580596923828e-09
+    },
+    {
+      "query_id": "2509.02457",
+      "top_10_id_matches": 10,
+      "max_rank_score_delta": 1.862645149230957e-09
+    },
+    {
+      "query_id": "2107.07786",
+      "top_10_id_matches": 10,
+      "max_rank_score_delta": 3.725290298461914e-09
+    },
+    {
+      "query_id": "2206.00832",
+      "top_10_id_matches": 10,
+      "max_rank_score_delta": 3.725290298461914e-09
+    },
+    {
+      "query_id": "1407.0051",
+      "top_10_id_matches": 10,
+      "max_rank_score_delta": 3.725290298461914e-09
+    },
+    {
+      "query_id": "1512.07568",
+      "top_10_id_matches": 10,
+      "max_rank_score_delta": 1.4901161193847656e-08
+    },
+    {
+      "query_id": "1207.3438",
+      "top_10_id_matches": 10,
+      "max_rank_score_delta": 3.725290298461914e-09
+    }
+  ]
+}

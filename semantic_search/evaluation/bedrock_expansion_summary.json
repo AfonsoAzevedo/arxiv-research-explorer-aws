@@ -1,0 +1,9 @@
+{
+  "source_state": "semantic_search/data/embeddings_25k/cybersecurity_56_state.json",
+  "batch_id": "cybersecurity_56",
+  "manifest_sha256": "9de6a4088ca182d0d0c541d72c0ef87e5835c6575eec57030edb2e698b015abf",
+  "successful_embeddings": 56,
+  "total_input_tokens": 14231,
+  "average_input_tokens_per_embedding": 254.125,
+  "note": "Aggregated from recorded batch state; no Bedrock requests rerun."
+}

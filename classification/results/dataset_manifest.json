@@ -1,0 +1,65 @@
+{
+  "source": "arxiv-metadata-oai-snapshot.json",
+  "total_records_scanned": 3233620,
+  "categories": [
+    "cs.AI",
+    "cs.CL",
+    "cs.CR",
+    "cs.CV",
+    "cs.DB",
+    "cs.LG",
+    "cs.NI",
+    "cs.RO"
+  ],
+  "minimum_abstract_words": 30,
+  "training_samples_per_category": 5000,
+  "random_seed": 42,
+  "short_abstracts_removed": 576,
+  "conflicting_groups_removed": 11,
+  "conflicting_records_removed": 22,
+  "same_label_duplicates_removed": 156,
+  "eligible_records": 568504,
+  "split_policy": {
+    "train": "original submission before 2024; sampled",
+    "validation": "original submission during 2024; all eligible",
+    "test": "original submission during 2025+; all eligible"
+  },
+  "split_counts": {
+    "train": 40000,
+    "validation": 77187,
+    "test": 207257
+  },
+  "category_counts": {
+    "train": {
+      "cs.AI": 5000,
+      "cs.CL": 5000,
+      "cs.CR": 5000,
+      "cs.CV": 5000,
+      "cs.DB": 5000,
+      "cs.LG": 5000,
+      "cs.NI": 5000,
+      "cs.RO": 5000
+    },
+    "validation": {
+      "cs.AI": 4919,
+      "cs.CL": 14992,
+      "cs.CR": 4335,
+      "cs.CV": 23777,
+      "cs.DB": 720,
+      "cs.LG": 20064,
+      "cs.NI": 1620,
+      "cs.RO": 6760
+    },
+    "test": {
+      "cs.AI": 25603,
+      "cs.CL": 33751,
+      "cs.CR": 12774,
+      "cs.CV": 55704,
+      "cs.DB": 2074,
+      "cs.LG": 54362,
+      "cs.NI": 3704,
+      "cs.RO": 19285
+    }
+  },
+  "source_dataset": "Cornell University arXiv Dataset (Kaggle)"
+}
